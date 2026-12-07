@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { apiGet, apiPost, apiPatch, apiPut } from '@/lib/api-client';
+import { apiGet, apiPost, apiPatch, apiPut, apiDelete } from '@/lib/api-client';
 import { useAccessToken } from './_shared/use-access-token';
 import type {
   SelectionProcess,
@@ -287,6 +287,10 @@ async function addInterviewSlots(
   return apiPost<InterviewSlot[]>('/selection-process/interviews', token, payload);
 }
 
+async function deleteInterviewSlot(token: string, slotId: string): Promise<void> {
+  return apiDelete<void>(`/selection-process/interviews/slots/${slotId}`, token);
+}
+
 async function sendInterviewLinks(
   token: string,
   payload: SendInterviewLinksPayload
@@ -342,6 +346,21 @@ function useAddInterviewSlots() {
   return useMutation({
     mutationFn: (payload: AddInterviewSlotsPayload) => addInterviewSlots(token, payload),
     onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: selectionProcessKeys.interviewSlots() });
+    }
+  });
+}
+
+function useDeleteInterviewSlots() {
+  const token = useAccessToken();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (slotIds: string[]) => {
+      const results = await Promise.allSettled(slotIds.map((id) => deleteInterviewSlot(token, id)));
+      const failed = results.filter((r) => r.status === 'rejected');
+      return { removed: results.length - failed.length, failed: failed.length };
+    },
+    onSettled: () => {
       void qc.invalidateQueries({ queryKey: selectionProcessKeys.interviewSlots() });
     }
   });
@@ -418,6 +437,7 @@ export const SelectionProcessRepository = {
   useUpdateCandidate,
   useMyInterviewSlots,
   useAddInterviewSlots,
+  useDeleteInterviewSlots,
   useSendInterviewLinks,
   useSendMeetLink,
   useSubmitEvaluation,
