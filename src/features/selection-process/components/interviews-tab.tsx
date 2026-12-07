@@ -362,6 +362,152 @@ function AddSlotsSheet({
   );
 }
 
+// ─── Edit Slots Sheet ─────────────────────────────────────────────────────────
+
+function EditSlotsSheet({
+  openedAt,
+  onOpenChange,
+  slots
+}: {
+  /** Timestamp captured when the sheet was opened; null means closed */
+  openedAt: number | null;
+  onOpenChange: (v: boolean) => void;
+  slots: MyInterviewSlot[];
+}) {
+  const open = openedAt !== null;
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const deleteMutation = SelectionProcessRepository.useDeleteInterviewSlots();
+
+  // Only future slots are listed; slots with a scheduled interview are shown but locked
+  const upcomingByDate = useMemo(() => {
+    const map = new Map<string, MyInterviewSlot[]>();
+    if (openedAt === null) return map;
+    for (const slot of slots.toSorted((a, b) => a.starts_at.localeCompare(b.starts_at))) {
+      if (new Date(slot.starts_at).getTime() < openedAt) continue;
+      const key = getDateKey(slot.starts_at);
+      if (!map.has(key)) map.set(key, []);
+      map.get(key)!.push(slot);
+    }
+    return map;
+  }, [slots, openedAt]);
+
+  function handleOpenChange(v: boolean) {
+    if (!v) setSelectedIds(new Set());
+    onOpenChange(v);
+  }
+
+  function toggleSlot(slot: MyInterviewSlot) {
+    if (slot.booking_id !== null) return;
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(slot.id)) next.delete(slot.id);
+      else next.add(slot.id);
+      return next;
+    });
+  }
+
+  function handleRemove() {
+    // Never send booked slots, even if the list changed after they were selected
+    const freeIds = slots
+      .filter((s) => selectedIds.has(s.id) && s.booking_id === null)
+      .map((s) => s.id);
+    if (freeIds.length === 0) return;
+    deleteMutation.mutate(freeIds, {
+      onSuccess: ({ removed, failed }) => {
+        if (removed > 0) {
+          toast.success(
+            `${removed} horário${removed !== 1 ? 's' : ''} removido${removed !== 1 ? 's' : ''}!`
+          );
+        }
+        if (failed > 0) {
+          toast.error(
+            `${failed} horário${failed !== 1 ? 's' : ''} não pôde${failed !== 1 ? 'ram' : ''} ser removido${failed !== 1 ? 's' : ''}: já possui entrevista marcada.`
+          );
+        }
+        handleOpenChange(false);
+      },
+      onError: (err) => toast.error(toUserMessage(err))
+    });
+  }
+
+  return (
+    <Sheet open={open} onOpenChange={handleOpenChange}>
+      <SheetContent className='w-full overflow-y-auto sm:max-w-md'>
+        <SheetHeader className='pb-4'>
+          <SheetTitle>Editar horários</SheetTitle>
+          <SheetDescription>
+            Selecione os horários que deseja remover. Horários com entrevista marcada não podem ser
+            removidos.
+          </SheetDescription>
+        </SheetHeader>
+
+        {upcomingByDate.size === 0 ? (
+          <div className='rounded-xl border border-dashed py-8 text-center'>
+            <p className='text-sm text-muted-foreground'>Nenhum horário futuro cadastrado.</p>
+          </div>
+        ) : (
+          <div className='mb-6 space-y-5'>
+            {[...upcomingByDate.entries()].map(([dateKey, daySlots]) => (
+              <div key={dateKey}>
+                <p className='text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2'>
+                  {formatDateFull(`${dateKey}T12:00:00`)}
+                </p>
+                <div className='grid grid-cols-4 gap-2'>
+                  {daySlots.map((slot) => {
+                    const isBooked = slot.booking_id !== null;
+                    const selected = selectedIds.has(slot.id);
+                    return (
+                      <button
+                        key={slot.id}
+                        type='button'
+                        disabled={isBooked}
+                        onClick={() => toggleSlot(slot)}
+                        title={isBooked ? 'Entrevista marcada — não pode ser removido' : undefined}
+                        className={cn(
+                          'flex items-center justify-center gap-1 rounded-lg border py-2.5 text-sm font-medium transition-all',
+                          isBooked
+                            ? 'cursor-not-allowed border-emerald-300 bg-emerald-50 text-emerald-700 opacity-70 dark:border-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-400'
+                            : selected
+                              ? 'border-destructive bg-destructive text-white line-through'
+                              : 'border-border bg-card text-foreground hover:border-destructive/40 hover:bg-muted/50'
+                        )}
+                      >
+                        {isBooked && <Icons.lock className='size-3' />}
+                        {formatTime(slot.starts_at)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <Button
+          variant='destructive'
+          className='w-full'
+          disabled={selectedIds.size === 0 || deleteMutation.isPending}
+          onClick={handleRemove}
+        >
+          {deleteMutation.isPending ? (
+            <>
+              <Icons.spinner className='mr-2 size-4 animate-spin' />
+              Removendo…
+            </>
+          ) : (
+            <>
+              <Icons.trash className='mr-2 size-4' />
+              Remover {selectedIds.size > 0 ? `${selectedIds.size} ` : ''}
+              horário
+              {selectedIds.size !== 1 ? 's' : ''}
+            </>
+          )}
+        </Button>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
 // ─── Slot item ────────────────────────────────────────────────────────────────
 
 function SlotItem({
@@ -592,6 +738,7 @@ export function InterviewsTab() {
   const isAdmin = rank >= 3;
 
   const [addSheetOpen, setAddSheetOpen] = useState(false);
+  const [editSheetOpenedAt, setEditSheetOpenedAt] = useState<number | null>(null);
   const [sendLinksOpen, setSendLinksOpen] = useState(false);
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(getTodayLocal());
   const [viewMode, setViewMode] = useState<ViewMode>('personal');
@@ -713,6 +860,12 @@ export function InterviewsTab() {
               Enviar links
             </Button>
           )}
+          {viewMode === 'personal' && mySlots.length > 0 && (
+            <Button variant='outline' size='sm' onClick={() => setEditSheetOpenedAt(Date.now())}>
+              <Icons.edit className='mr-2 size-4' />
+              Editar horários
+            </Button>
+          )}
           {viewMode === 'personal' && (
             <Button size='sm' onClick={() => setAddSheetOpen(true)}>
               <Icons.add className='mr-2 size-4' />
@@ -818,6 +971,13 @@ export function InterviewsTab() {
 
       {/* Dialogs / sheets */}
       <AddSlotsSheet open={addSheetOpen} onOpenChange={setAddSheetOpen} />
+      <EditSlotsSheet
+        openedAt={editSheetOpenedAt}
+        onOpenChange={(v) => {
+          if (!v) setEditSheetOpenedAt(null);
+        }}
+        slots={mySlots}
+      />
       {isAdmin && (
         <SendLinksDialog
           open={sendLinksOpen}
