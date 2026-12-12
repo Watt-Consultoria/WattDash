@@ -62,6 +62,17 @@ function ProcessCard({ process, canEdit }: { process: SelectionProcess; canEdit:
           <p className='text-muted-foreground mt-1 text-xs'>
             {formatDate(process.starts_at)} → {formatDate(process.ends_at)}
           </p>
+          {process.edital_url && (
+            <a
+              href={process.edital_url}
+              target='_blank'
+              rel='noopener noreferrer'
+              className='text-primary mt-1.5 inline-flex items-center gap-1 text-xs font-medium hover:underline'
+            >
+              <Icons.link className='size-3.5' />
+              Edital
+            </a>
+          )}
         </div>
         {canEdit && (
           <>

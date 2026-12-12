@@ -7,6 +7,7 @@ export interface SelectionProcess {
   title: string;
   starts_at: string;
   ends_at: string;
+  edital_url: string | null;
   created_at: string;
 }
 
@@ -58,12 +59,15 @@ export interface CreateSelectionProcessPayload {
   title: string;
   starts_at: string;
   ends_at: string;
+  edital_url?: string;
 }
 
 export interface UpdateSelectionProcessPayload {
   title?: string;
   starts_at?: string;
   ends_at?: string;
+  /** null removes the link */
+  edital_url?: string | null;
 }
 
 export interface UpdateApplicationStatusPayload {

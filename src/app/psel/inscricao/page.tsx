@@ -1,13 +1,16 @@
 import type { Metadata } from 'next';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { ApplicationForm } from '@/features/selection-process/components/inscription/application-form';
+import { getActiveProcess } from '@/features/selection-process/lib/api-public';
 
 export const metadata: Metadata = {
   title: 'Inscrição — Watt Consultoria',
   description: 'Candidate-se ao processo seletivo da Watt Consultoria'
 };
 
-export default function PselInscricaoPage() {
+export default async function PselInscricaoPage() {
+  const activeProcess = await getActiveProcess();
+
   return (
     <div className='mx-auto max-w-2xl px-4 py-8 space-y-6'>
       <div>
@@ -29,18 +32,20 @@ export default function PselInscricaoPage() {
               psel@wattconsultoria.com.br
             </a>
           </p>
-          <p>
-            Todas as regras e orientações do nosso Processo Seletivo estão documentadas e podem ser
-            consultadas no seguinte edital:{' '}
-            <a
-              href='https://drive.google.com/file/d/1_8OZdOwjGURtnTXH8WWudOTEhBhLGMTp/view'
-              target='_blank'
-              rel='noopener noreferrer'
-              className='underline font-medium'
-            >
-              Edital PSEL 2027.1
-            </a>
-          </p>
+          {activeProcess?.edital_url && (
+            <p>
+              Todas as regras e orientações do nosso Processo Seletivo estão documentadas e podem
+              ser consultadas no seguinte edital:{' '}
+              <a
+                href={activeProcess.edital_url}
+                target='_blank'
+                rel='noopener noreferrer'
+                className='underline font-medium'
+              >
+                Edital — {activeProcess.title}
+              </a>
+            </p>
+          )}
         </AlertDescription>
       </Alert>
       <ApplicationForm />

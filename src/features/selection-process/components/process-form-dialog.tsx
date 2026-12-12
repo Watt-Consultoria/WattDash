@@ -11,6 +11,9 @@ import { SelectionProcessRepository } from '@/repositories/selection-process.rep
 import { toUserMessage } from '@/lib/api-client';
 import type { SelectionProcess } from '@/types/selection-process';
 
+// Same rule as the API: only http(s) links (the link becomes an <a href>).
+const EDITAL_URL_REGEX = /^https?:\/\/\S+$/i;
+
 interface ProcessFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -26,6 +29,9 @@ export function ProcessFormDialog({ open, onOpenChange, process }: ProcessFormDi
   const [startsAt, setStartsAt] = useState('');
   const [endsAt, setEndsAt] = useState('');
   const [dateError, setDateError] = useState('');
+  const [editalUrl, setEditalUrl] = useState('');
+  const [showEdital, setShowEdital] = useState(false);
+  const [editalError, setEditalError] = useState('');
 
   const isPending = createMutation.isPending || updateMutation.isPending;
 
@@ -35,20 +41,36 @@ export function ProcessFormDialog({ open, onOpenChange, process }: ProcessFormDi
       setStartsAt(process ? process.starts_at.slice(0, 10) : '');
       setEndsAt(process ? process.ends_at.slice(0, 10) : '');
       setDateError('');
+      setEditalUrl(process?.edital_url ?? '');
+      setShowEdital(!!process?.edital_url);
+      setEditalError('');
     }
   }, [open, process]);
 
   function validate(): boolean {
+    let valid = true;
     if (!title.trim() || !startsAt || !endsAt) {
       setDateError('Preencha todos os campos obrigatórios.');
-      return false;
-    }
-    if (new Date(endsAt) <= new Date(startsAt)) {
+      valid = false;
+    } else if (new Date(endsAt) <= new Date(startsAt)) {
       setDateError('A data de término deve ser posterior à data de início.');
-      return false;
+      valid = false;
+    } else {
+      setDateError('');
     }
-    setDateError('');
-    return true;
+    if (editalUrl.trim() && !EDITAL_URL_REGEX.test(editalUrl.trim())) {
+      setEditalError('Informe um link válido, começando com http:// ou https://');
+      valid = false;
+    } else {
+      setEditalError('');
+    }
+    return valid;
+  }
+
+  function handleRemoveEdital() {
+    setEditalUrl('');
+    setEditalError('');
+    setShowEdital(false);
   }
 
   function handleClose() {
@@ -64,10 +86,12 @@ export function ProcessFormDialog({ open, onOpenChange, process }: ProcessFormDi
       starts_at: new Date(`${startsAt}T00:00:00`).toISOString(),
       ends_at: new Date(`${endsAt}T23:59:59`).toISOString()
     };
+    const edital = editalUrl.trim();
 
     if (isEdit && process) {
       updateMutation.mutate(
-        { processId: process.id, payload },
+        // null removes a link that was cleared in the form
+        { processId: process.id, payload: { ...payload, edital_url: edital || null } },
         {
           onSuccess: () => {
             toast.success('Processo atualizado!');
@@ -84,7 +108,7 @@ export function ProcessFormDialog({ open, onOpenChange, process }: ProcessFormDi
         }
       );
     } else {
-      createMutation.mutate(payload, {
+      createMutation.mutate(edital ? { ...payload, edital_url: edital } : payload, {
         onSuccess: () => {
           toast.success('Processo criado!');
           onOpenChange(false);
@@ -144,6 +168,52 @@ export function ProcessFormDialog({ open, onOpenChange, process }: ProcessFormDi
             </div>
           </div>
           {dateError && <p className='text-destructive text-sm'>{dateError}</p>}
+          {showEdital ? (
+            <div className='space-y-1.5'>
+              <div className='flex items-center justify-between'>
+                <Label htmlFor='ps-edital'>Link do edital</Label>
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='sm'
+                  className='text-muted-foreground h-7 px-2 text-xs'
+                  onClick={handleRemoveEdital}
+                >
+                  <Icons.close className='mr-1 size-3.5' />
+                  Remover
+                </Button>
+              </div>
+              <Input
+                id='ps-edital'
+                inputMode='url'
+                value={editalUrl}
+                onChange={(e) => {
+                  setEditalUrl(e.target.value);
+                  setEditalError('');
+                }}
+                placeholder='https://drive.google.com/...'
+              />
+              {editalError ? (
+                <p className='text-destructive text-xs'>{editalError}</p>
+              ) : (
+                <p className='text-muted-foreground text-xs'>
+                  Aparece para os candidatos na página de inscrição. Se for um arquivo do Drive,
+                  deixe o compartilhamento como &quot;qualquer pessoa com o link&quot;.
+                </p>
+              )}
+            </div>
+          ) : (
+            <Button
+              type='button'
+              variant='outline'
+              size='sm'
+              className='w-full border-dashed'
+              onClick={() => setShowEdital(true)}
+            >
+              <Icons.link className='mr-2 size-4' />
+              Adicionar link do edital
+            </Button>
+          )}
           <div className='flex justify-end gap-2 pt-1'>
             <Button type='button' variant='outline' disabled={isPending} onClick={handleClose}>
               Cancelar
