@@ -132,12 +132,12 @@ async function updateApplicationStatus(
   );
 }
 
-function useApplications(processId?: string) {
+function useApplications(processId?: string, options?: { enabled?: boolean }) {
   const token = useAccessToken();
   return useQuery({
     queryKey: selectionProcessKeys.applications(processId),
     queryFn: () => getApplications(token, processId),
-    enabled: !!token
+    enabled: !!token && (options?.enabled ?? true)
   });
 }
 
@@ -248,12 +248,12 @@ async function updateCandidate(
   return apiPatch<Candidate>(`/selection-process/candidates/${candidateId}`, token, payload);
 }
 
-function useCandidates(processId?: string, stageId?: string) {
+function useCandidates(processId?: string, stageId?: string, options?: { enabled?: boolean }) {
   const token = useAccessToken();
   return useQuery({
     queryKey: selectionProcessKeys.candidates(processId, stageId),
     queryFn: () => getCandidates(token, processId, stageId),
-    enabled: !!token
+    enabled: !!token && (options?.enabled ?? true)
   });
 }
 

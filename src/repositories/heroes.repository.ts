@@ -22,9 +22,11 @@ async function update(token: string, id: string, payload: UpdateHeroPayload): Pr
 }
 
 /**
- * Lista pública de heróis. `photo_url` é uma signed URL com validade de 1h —
- * refetch periódico mantém as fotos válidas em sessões longas (ex.: a página
- * pública /herois ficando aberta em segundo plano).
+ * Lista pública de heróis. `photo_url` é uma signed URL de 24h que a API
+ * reaproveita enquanto faltam mais de 2h para expirar — o refetch periódico
+ * devolve a mesma URL (o navegador usa o cache, sem novo download) e só troca
+ * por uma nova antes de a antiga vencer, em sessões longas (ex.: a página
+ * pública /herois em modo tela de descanso).
  */
 function useHeroes() {
   return useQuery({
