@@ -22,6 +22,7 @@ import { Icons } from '@/components/icons';
 import { useUserProfile } from '@/components/providers/user-profile-provider';
 import { SelectionProcessRepository } from '@/repositories/selection-process.repository';
 import { toUserMessage } from '@/lib/api-client';
+import { ALL_PROCESSES, useProcessFilter } from '../lib/use-process-filter';
 import { ApplicationStatusBadge } from './application-status-badge';
 import { PhotoLightbox } from './photo-lightbox';
 import type { SelectionProcessApplication } from '@/types/selection-process';
@@ -351,14 +352,21 @@ export function ApplicationsTab() {
   const { rank } = useUserProfile();
   const canUpdate = rank >= 3;
 
-  const { data: processes } = SelectionProcessRepository.useProcesses();
-  const [selectedProcessId, setSelectedProcessId] = useState<string | undefined>(undefined);
+  const {
+    processes,
+    value: processFilter,
+    processId: selectedProcessId,
+    setValue: setProcessFilter,
+    ready
+  } = useProcessFilter();
   const [sheetApp, setSheetApp] = useState<SelectionProcessApplication | null>(null);
 
-  const { data: applications, isLoading } =
-    SelectionProcessRepository.useApplications(selectedProcessId);
+  const { data: applications, isLoading } = SelectionProcessRepository.useApplications(
+    selectedProcessId,
+    { enabled: ready }
+  );
 
-  if (isLoading) {
+  if (isLoading || !ready) {
     return (
       <div className='space-y-4'>
         <Skeleton className='h-9 w-64 rounded-lg' />
@@ -376,15 +384,12 @@ export function ApplicationsTab() {
       {/* Filter */}
       <div className='flex flex-wrap items-center gap-2'>
         <p className='text-sm font-medium text-muted-foreground'>Filtrar por processo:</p>
-        <Select
-          value={selectedProcessId ?? '__all__'}
-          onValueChange={(v) => setSelectedProcessId(v === '__all__' ? undefined : v)}
-        >
+        <Select value={processFilter} onValueChange={setProcessFilter}>
           <SelectTrigger className='h-8 w-auto min-w-48 text-sm'>
             <SelectValue placeholder='Todos os processos' />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value='__all__'>Todos os processos</SelectItem>
+            <SelectItem value={ALL_PROCESSES}>Todos os processos</SelectItem>
             {(processes ?? []).map((p) => (
               <SelectItem key={p.id} value={p.id}>
                 {p.title}

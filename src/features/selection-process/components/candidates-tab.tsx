@@ -12,6 +12,7 @@ import {
 import { Icons } from '@/components/icons';
 import { useUserProfile } from '@/components/providers/user-profile-provider';
 import { SelectionProcessRepository } from '@/repositories/selection-process.repository';
+import { ALL_PROCESSES, useProcessFilter } from '../lib/use-process-filter';
 import { CandidateCard, CandidateSheet } from './candidate-card';
 import type { CandidateInterviewInfo } from './candidate-card';
 import type { Candidate } from '@/types/selection-process';
@@ -20,18 +21,24 @@ export function CandidatesTab() {
   const { rank } = useUserProfile();
   const canEdit = rank >= 3;
 
-  const [selectedProcessId, setSelectedProcessId] = useState<string | undefined>(undefined);
+  const {
+    processes,
+    value: processFilter,
+    processId: selectedProcessId,
+    setValue: setProcessFilter,
+    ready
+  } = useProcessFilter();
   const [selectedStageId, setSelectedStageId] = useState<string | undefined>(undefined);
   const [sheetCandidate, setSheetCandidate] = useState<Candidate | null>(null);
 
-  const { data: processes } = SelectionProcessRepository.useProcesses();
   // All stages for the name lookup map (always loaded)
   const { data: allStages } = SelectionProcessRepository.useAllStages();
   // Process-specific stages for the filter dropdown
   const { data: filterStages } = SelectionProcessRepository.useStages(selectedProcessId ?? '');
   const { data: candidates, isLoading } = SelectionProcessRepository.useCandidates(
     selectedProcessId,
-    selectedStageId
+    selectedStageId,
+    { enabled: ready }
   );
   // Slots are cached from the interviews tab — just a cache hit for admins
   const { data: slots } = SelectionProcessRepository.useMyInterviewSlots();
@@ -82,7 +89,7 @@ export function CandidatesTab() {
   }
 
   function handleProcessChange(value: string) {
-    setSelectedProcessId(value === '__all__' ? undefined : value);
+    setProcessFilter(value);
     setSelectedStageId(undefined);
   }
 
@@ -90,7 +97,7 @@ export function CandidatesTab() {
     ? getStageLabel(sheetCandidate.current_stage_id)
     : undefined;
 
-  if (isLoading) {
+  if (isLoading || !ready) {
     return (
       <div className='space-y-4'>
         <div className='flex flex-wrap gap-2'>
@@ -110,12 +117,12 @@ export function CandidatesTab() {
     <div className='space-y-4'>
       {/* Filters */}
       <div className='flex flex-wrap items-center gap-2'>
-        <Select value={selectedProcessId ?? '__all__'} onValueChange={handleProcessChange}>
+        <Select value={processFilter} onValueChange={handleProcessChange}>
           <SelectTrigger className='h-8 w-auto min-w-48 text-sm'>
             <SelectValue placeholder='Todos os processos' />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value='__all__'>Todos os processos</SelectItem>
+            <SelectItem value={ALL_PROCESSES}>Todos os processos</SelectItem>
             {(processes ?? []).map((p) => (
               <SelectItem key={p.id} value={p.id}>
                 {p.title}

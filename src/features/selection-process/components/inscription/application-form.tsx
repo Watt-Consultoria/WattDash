@@ -228,12 +228,12 @@ export function ApplicationForm() {
             )}
           </div>
           <div className='space-y-1.5'>
-            <Label>Tamanho de camiseta *</Label>
+            <Label htmlFor='shirt_size'>Tamanho da camiseta *</Label>
             <Select
               value={values.shirt_size}
               onValueChange={(v) => set('shirt_size', v as FormValues['shirt_size'])}
             >
-              <SelectTrigger>
+              <SelectTrigger id='shirt_size' aria-describedby='shirt_size_hint'>
                 <SelectValue placeholder='Selecione' />
               </SelectTrigger>
               <SelectContent>
@@ -244,6 +244,9 @@ export function ApplicationForm() {
                 ))}
               </SelectContent>
             </Select>
+            <p id='shirt_size_hint' className='text-muted-foreground text-xs'>
+              Por segurança, escolha um tamanho acima
+            </p>
             {fieldErrors.shirt_size && (
               <p className='text-destructive text-xs'>{fieldErrors.shirt_size}</p>
             )}

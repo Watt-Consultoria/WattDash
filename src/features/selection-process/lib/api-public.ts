@@ -1,4 +1,5 @@
 import type {
+  SelectionProcess,
   CreateApplicationPayload,
   AvailableInterviewSlot,
   InterviewBooking,
@@ -15,6 +16,23 @@ async function parseErrorMessage(res: Response, fallback: string): Promise<strin
     if (Array.isArray(json.message)) return json.message.join(', ');
   } catch {}
   return fallback;
+}
+
+/**
+ * The process currently open for applications, or null when there is none or
+ * the API can't be reached (the page still renders; the form reports errors).
+ * Server-side: cached for 5 minutes so every visit doesn't hit the API.
+ */
+export async function getActiveProcess(): Promise<SelectionProcess | null> {
+  try {
+    const res = await fetch(`${BASE_URL}/selection-process/active`, {
+      next: { revalidate: 300 }
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as SelectionProcess;
+  } catch {
+    return null;
+  }
 }
 
 export async function submitApplication(
