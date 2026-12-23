@@ -1,7 +1,13 @@
 import type { Metadata } from 'next';
+import { connection } from 'next/server';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { ApplicationForm } from '@/features/selection-process/components/inscription/application-form';
-import { getActiveProcess } from '@/features/selection-process/lib/api-public';
+import {
+  ApplicationsClosed,
+  formatApplicationsDeadline
+} from '@/features/selection-process/components/inscription/applications-closed';
+import { NoActiveProcess } from '@/features/selection-process/components/inscription/no-active-process';
+import { areApplicationsOpen, getActiveProcess } from '@/features/selection-process/lib/api-public';
 
 export const metadata: Metadata = {
   title: 'Inscrição — Watt Consultoria',
@@ -9,7 +15,27 @@ export const metadata: Metadata = {
 };
 
 export default async function PselInscricaoPage() {
-  const activeProcess = await getActiveProcess();
+  // Render on every request so the page closes as soon as the deadline passes.
+  await connection();
+  const result = await getActiveProcess();
+
+  if (result.status === 'none') {
+    return (
+      <div className='mx-auto max-w-2xl px-4 py-8'>
+        <NoActiveProcess />
+      </div>
+    );
+  }
+
+  const activeProcess = result.status === 'active' ? result.process : null;
+
+  if (activeProcess && !areApplicationsOpen(activeProcess)) {
+    return (
+      <div className='mx-auto max-w-2xl px-4 py-8'>
+        <ApplicationsClosed deadline={activeProcess.applications_end_at} />
+      </div>
+    );
+  }
 
   return (
     <div className='mx-auto max-w-2xl px-4 py-8 space-y-6'>
@@ -19,6 +45,11 @@ export default async function PselInscricaoPage() {
           Preencha o formulário abaixo para se candidatar. Todos os campos marcados com * são
           obrigatórios.
         </p>
+        {activeProcess?.applications_end_at && (
+          <p className='mt-2 text-sm font-medium'>
+            Inscrições abertas até {formatApplicationsDeadline(activeProcess.applications_end_at)}.
+          </p>
+        )}
       </div>
       <Alert>
         <AlertTitle>Atenção</AlertTitle>

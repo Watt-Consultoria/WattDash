@@ -7,6 +7,10 @@ export interface SelectionProcess {
   title: string;
   starts_at: string;
   ends_at: string;
+  /** Registration deadline; null means applications are open until ends_at */
+  applications_end_at: string | null;
+  /** false once the registration deadline has passed (computed by the API) */
+  applications_open: boolean;
   edital_url: string | null;
   created_at: string;
 }
@@ -59,6 +63,7 @@ export interface CreateSelectionProcessPayload {
   title: string;
   starts_at: string;
   ends_at: string;
+  applications_end_at?: string;
   edital_url?: string;
 }
 
@@ -66,6 +71,8 @@ export interface UpdateSelectionProcessPayload {
   title?: string;
   starts_at?: string;
   ends_at?: string;
+  /** null removes the deadline */
+  applications_end_at?: string | null;
   /** null removes the link */
   edital_url?: string | null;
 }

@@ -16,9 +16,14 @@ import {
 import { Icons } from '@/components/icons';
 import { createClient } from '@/utils/supabase/client';
 import { uploadApplicationFiles } from '../../lib/upload-application-files';
-import { submitApplication } from '../../lib/api-public';
+import {
+  APPLICATIONS_CLOSED_MESSAGE,
+  NO_ACTIVE_PROCESS_MESSAGE,
+  submitApplication
+} from '../../lib/api-public';
 import { SuccessScreen } from './success-screen';
 import { NoActiveProcess } from './no-active-process';
+import { ApplicationsClosed } from './applications-closed';
 
 const ACCEPTED_PDF = ['application/pdf'];
 const ACCEPTED_IMAGE = ['image/jpeg', 'image/png', 'image/webp'];
@@ -173,7 +178,8 @@ export function ApplicationForm() {
   }
 
   if (submitted) return <SuccessScreen />;
-  if (serverError === 'Não há processo seletivo ativo no momento.') return <NoActiveProcess />;
+  if (serverError === NO_ACTIVE_PROCESS_MESSAGE) return <NoActiveProcess />;
+  if (serverError === APPLICATIONS_CLOSED_MESSAGE) return <ApplicationsClosed />;
 
   return (
     <form onSubmit={handleSubmit} className='space-y-8'>

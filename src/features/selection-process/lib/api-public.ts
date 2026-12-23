@@ -18,21 +18,41 @@ async function parseErrorMessage(res: Response, fallback: string): Promise<strin
   return fallback;
 }
 
+export const NO_ACTIVE_PROCESS_MESSAGE = 'Não há processo seletivo ativo no momento.';
+export const APPLICATIONS_CLOSED_MESSAGE =
+  'As inscrições para este processo seletivo estão encerradas.';
+
+export type ActiveProcessResult =
+  | { status: 'active'; process: SelectionProcess }
+  /** The API answered that no process is running right now. */
+  | { status: 'none' }
+  /** The API couldn't be reached: the page still renders and the form reports errors. */
+  | { status: 'unknown' };
+
 /**
- * The process currently open for applications, or null when there is none or
- * the API can't be reached (the page still renders; the form reports errors).
+ * The process currently running, if any.
  * Server-side: cached for 5 minutes so every visit doesn't hit the API.
  */
-export async function getActiveProcess(): Promise<SelectionProcess | null> {
+export async function getActiveProcess(): Promise<ActiveProcessResult> {
   try {
     const res = await fetch(`${BASE_URL}/selection-process/active`, {
       next: { revalidate: 300 }
     });
-    if (!res.ok) return null;
-    return (await res.json()) as SelectionProcess;
+    if (res.status === 404) return { status: 'none' };
+    if (!res.ok) return { status: 'unknown' };
+    return { status: 'active', process: (await res.json()) as SelectionProcess };
   } catch {
-    return null;
+    return { status: 'unknown' };
   }
+}
+
+/**
+ * Whether applications are still accepted. Rechecks the deadline against the
+ * current time because the process data may be cached for a few minutes.
+ */
+export function areApplicationsOpen(process: SelectionProcess, now = Date.now()): boolean {
+  if (!process.applications_open) return false;
+  return !process.applications_end_at || now <= Date.parse(process.applications_end_at);
 }
 
 export async function submitApplication(
@@ -50,8 +70,10 @@ export async function submitApplication(
   }
 
   if (!res.ok) {
+    // Fixed messages: the form shows a dedicated screen for each of them.
+    if (res.status === 404) throw new Error(NO_ACTIVE_PROCESS_MESSAGE);
+    if (res.status === 403) throw new Error(APPLICATIONS_CLOSED_MESSAGE);
     let message = 'Ocorreu um erro inesperado. Tente novamente.';
-    if (res.status === 404) message = 'Não há processo seletivo ativo no momento.';
     if (res.status === 409)
       message = 'Já existe uma candidatura com este e-mail neste processo seletivo.';
     message = await parseErrorMessage(res, message);

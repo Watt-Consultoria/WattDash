@@ -14,6 +14,16 @@ import type { SelectionProcess } from '@/types/selection-process';
 // Same rule as the API: only http(s) links (the link becomes an <a href>).
 const EDITAL_URL_REGEX = /^https?:\/\/\S+$/i;
 
+/** ISO timestamp → yyyy-mm-dd in the browser's timezone (for <input type='date'>). */
+function toLocalDate(iso: string): string {
+  const d = new Date(iso);
+  return [
+    d.getFullYear(),
+    String(d.getMonth() + 1).padStart(2, '0'),
+    String(d.getDate()).padStart(2, '0')
+  ].join('-');
+}
+
 interface ProcessFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -28,6 +38,7 @@ export function ProcessFormDialog({ open, onOpenChange, process }: ProcessFormDi
   const [title, setTitle] = useState('');
   const [startsAt, setStartsAt] = useState('');
   const [endsAt, setEndsAt] = useState('');
+  const [applicationsEndAt, setApplicationsEndAt] = useState('');
   const [dateError, setDateError] = useState('');
   const [editalUrl, setEditalUrl] = useState('');
   const [showEdital, setShowEdital] = useState(false);
@@ -38,8 +49,11 @@ export function ProcessFormDialog({ open, onOpenChange, process }: ProcessFormDi
   useEffect(() => {
     if (open) {
       setTitle(process?.title ?? '');
-      setStartsAt(process ? process.starts_at.slice(0, 10) : '');
-      setEndsAt(process ? process.ends_at.slice(0, 10) : '');
+      setStartsAt(process ? toLocalDate(process.starts_at) : '');
+      setEndsAt(process ? toLocalDate(process.ends_at) : '');
+      setApplicationsEndAt(
+        process?.applications_end_at ? toLocalDate(process.applications_end_at) : ''
+      );
       setDateError('');
       setEditalUrl(process?.edital_url ?? '');
       setShowEdital(!!process?.edital_url);
@@ -54,6 +68,9 @@ export function ProcessFormDialog({ open, onOpenChange, process }: ProcessFormDi
       valid = false;
     } else if (new Date(endsAt) <= new Date(startsAt)) {
       setDateError('A data de término deve ser posterior à data de início.');
+      valid = false;
+    } else if (applicationsEndAt && (applicationsEndAt < startsAt || applicationsEndAt > endsAt)) {
+      setDateError('O fim das inscrições deve estar entre o início e o término do processo.');
       valid = false;
     } else {
       setDateError('');
@@ -86,12 +103,20 @@ export function ProcessFormDialog({ open, onOpenChange, process }: ProcessFormDi
       starts_at: new Date(`${startsAt}T00:00:00`).toISOString(),
       ends_at: new Date(`${endsAt}T23:59:59`).toISOString()
     };
+    // Inclusive: applications close at the end of the chosen day.
+    const applicationsEnd = applicationsEndAt
+      ? new Date(`${applicationsEndAt}T23:59:59`).toISOString()
+      : null;
     const edital = editalUrl.trim();
 
     if (isEdit && process) {
       updateMutation.mutate(
         // null removes a link that was cleared in the form
-        { processId: process.id, payload: { ...payload, edital_url: edital || null } },
+        {
+          processId: process.id,
+          // null removes a deadline that was cleared in the form
+          payload: { ...payload, applications_end_at: applicationsEnd, edital_url: edital || null }
+        },
         {
           onSuccess: () => {
             toast.success('Processo atualizado!');
@@ -108,7 +133,12 @@ export function ProcessFormDialog({ open, onOpenChange, process }: ProcessFormDi
         }
       );
     } else {
-      createMutation.mutate(edital ? { ...payload, edital_url: edital } : payload, {
+      const createPayload = {
+        ...payload,
+        ...(applicationsEnd && { applications_end_at: applicationsEnd }),
+        ...(edital && { edital_url: edital })
+      };
+      createMutation.mutate(createPayload, {
         onSuccess: () => {
           toast.success('Processo criado!');
           onOpenChange(false);
@@ -166,6 +196,24 @@ export function ProcessFormDialog({ open, onOpenChange, process }: ProcessFormDi
                 }}
               />
             </div>
+          </div>
+          <div className='space-y-1.5'>
+            <Label htmlFor='ps-applications-end'>Fim das inscrições</Label>
+            <Input
+              id='ps-applications-end'
+              type='date'
+              value={applicationsEndAt}
+              min={startsAt || undefined}
+              max={endsAt || undefined}
+              onChange={(e) => {
+                setApplicationsEndAt(e.target.value);
+                setDateError('');
+              }}
+            />
+            <p className='text-muted-foreground text-xs'>
+              Depois deste dia a página de inscrição fica fechada. Se ficar em branco, as inscrições
+              ficam abertas até o término do processo.
+            </p>
           </div>
           {dateError && <p className='text-destructive text-sm'>{dateError}</p>}
           {showEdital ? (
