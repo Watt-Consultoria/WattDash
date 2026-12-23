@@ -40,6 +40,8 @@ export function WeeklySummaryCard() {
   const { data: settings } = SettingsRepository.useSettings();
 
   const minMinutes = (settings?.min_week_hours ?? 0) * 60;
+  // A goal of 0 means members don't need to log hours this period.
+  const noGoal = settings?.min_week_hours === 0;
   const progressPct =
     minMinutes > 0
       ? Math.min(100, Math.round(((summary?.total_minutes ?? 0) / minMinutes) * 100))
@@ -58,8 +60,11 @@ export function WeeklySummaryCard() {
           )}
         </div>
         {!summaryLoading && summary && (
-          <Badge variant={summary.min_hours_met ? 'default' : 'secondary'} className='shrink-0'>
-            {summary.min_hours_met ? 'Meta atingida' : 'Meta pendente'}
+          <Badge
+            variant={summary.min_hours_met && !noGoal ? 'default' : 'secondary'}
+            className='shrink-0'
+          >
+            {noGoal ? 'Sem meta' : summary.min_hours_met ? 'Meta atingida' : 'Meta pendente'}
           </Badge>
         )}
       </CardHeader>
@@ -79,7 +84,9 @@ export function WeeklySummaryCard() {
               </span>
               {settings && (
                 <span className='text-muted-foreground pb-1 text-sm'>
-                  de {settings.min_week_hours}h semanais
+                  {noGoal
+                    ? 'sem meta de horas no momento'
+                    : `de ${settings.min_week_hours}h semanais`}
                 </span>
               )}
             </div>
