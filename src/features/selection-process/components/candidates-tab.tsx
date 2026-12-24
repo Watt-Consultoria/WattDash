@@ -73,7 +73,8 @@ export function CandidatesTab() {
       interviewInfoByEmail.set(first.candidate_email, {
         startsAt: first.starts_at,
         endsAt: first.ends_at,
-        interviewers: [...interviewerSet]
+        interviewers: [...interviewerSet],
+        completed: !!first.interview_completed_at
       });
     }
     return { bookedEmails: new Set(interviewInfoByEmail.keys()), interviewInfoByEmail };

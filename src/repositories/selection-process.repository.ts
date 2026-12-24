@@ -309,6 +309,18 @@ async function sendMeetLink(
   return apiPost<InterviewBookingDetail>('/selection-process/interviews/meet-link', token, payload);
 }
 
+async function updateInterviewCompletion(
+  token: string,
+  bookingId: string,
+  completed: boolean
+): Promise<InterviewBookingDetail> {
+  return apiPatch<InterviewBookingDetail>(
+    `/selection-process/interviews/${bookingId}/completion`,
+    token,
+    { completed }
+  );
+}
+
 async function submitEvaluation(
   token: string,
   bookingId: string,
@@ -384,6 +396,16 @@ function useSendMeetLink() {
   });
 }
 
+function useUpdateInterviewCompletion() {
+  const token = useAccessToken();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ bookingId, completed }: { bookingId: string; completed: boolean }) =>
+      updateInterviewCompletion(token, bookingId, completed),
+    onSuccess: () => qc.invalidateQueries({ queryKey: selectionProcessKeys.interviewSlots() })
+  });
+}
+
 function useSubmitEvaluation() {
   const token = useAccessToken();
   const qc = useQueryClient();
@@ -440,6 +462,7 @@ export const SelectionProcessRepository = {
   useDeleteInterviewSlots,
   useSendInterviewLinks,
   useSendMeetLink,
+  useUpdateInterviewCompletion,
   useSubmitEvaluation,
   useEvaluations,
   useSendCandidateEmail

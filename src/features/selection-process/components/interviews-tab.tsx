@@ -527,7 +527,24 @@ function SlotItem({
   const isPast = new Date(slot.starts_at) < new Date();
   const canSendMeet = isBooked && !slot.meet_link && !isPast;
   const canEvaluate = isBooked && isPast && !slot.has_evaluation;
+  const isCompleted = !!slot.interview_completed_at;
+  const canToggleCompletion = isBooked && (isPast || isCompleted);
+  const completionMutation = SelectionProcessRepository.useUpdateInterviewCompletion();
   const hasPair = showPair && isBooked && pairNames && pairNames.length > 0;
+
+  function handleToggleCompletion() {
+    if (!slot.booking_id) return;
+    completionMutation.mutate(
+      { bookingId: slot.booking_id, completed: !isCompleted },
+      {
+        onSuccess: () =>
+          toast.success(
+            isCompleted ? 'Marcação de realizada desfeita.' : 'Entrevista marcada como realizada!'
+          ),
+        onError: (err) => toast.error(toUserMessage(err))
+      }
+    );
+  }
 
   return (
     <div className='rounded-xl border bg-card overflow-hidden'>
@@ -561,9 +578,14 @@ function SlotItem({
             <>
               <Badge
                 variant='outline'
-                className='border-emerald-300 text-emerald-700 dark:border-emerald-700 dark:text-emerald-400 text-xs'
+                className={cn(
+                  'text-xs',
+                  isCompleted
+                    ? 'border-sky-300 text-sky-700 dark:border-sky-700 dark:text-sky-400'
+                    : 'border-emerald-300 text-emerald-700 dark:border-emerald-700 dark:text-emerald-400'
+                )}
               >
-                {slot.has_evaluation ? 'Avaliado' : 'Agendado'}
+                {slot.has_evaluation ? 'Avaliado' : isCompleted ? 'Realizada' : 'Agendado'}
               </Badge>
               {slot.candidate_name && (
                 <p className='text-xs text-muted-foreground mt-1 max-w-28 truncate'>
@@ -586,8 +608,26 @@ function SlotItem({
       </div>
 
       {/* Action bar */}
-      {(canSendMeet || canEvaluate) && (
-        <div className='flex gap-2 px-4 pb-3'>
+      {(canSendMeet || canEvaluate || canToggleCompletion) && (
+        <div className='flex flex-wrap gap-2 px-4 pb-3'>
+          {canToggleCompletion && (
+            <Button
+              size='sm'
+              variant={isCompleted ? 'ghost' : 'default'}
+              className='h-7 text-xs gap-1.5'
+              disabled={completionMutation.isPending}
+              onClick={handleToggleCompletion}
+            >
+              {completionMutation.isPending ? (
+                <Icons.spinner className='size-3 animate-spin' />
+              ) : isCompleted ? (
+                <Icons.close className='size-3' />
+              ) : (
+                <Icons.circleCheck className='size-3' />
+              )}
+              {isCompleted ? 'Desfazer realizada' : 'Marcar como realizada'}
+            </Button>
+          )}
           {canSendMeet && (
             <Button
               size='sm'
