@@ -62,6 +62,12 @@ function ProcessCard({ process, canEdit }: { process: SelectionProcess; canEdit:
           <p className='text-muted-foreground mt-1 text-xs'>
             {formatDate(process.starts_at)} → {formatDate(process.ends_at)}
           </p>
+          {process.applications_end_at && (
+            <p className='text-muted-foreground mt-0.5 text-xs'>
+              Inscrições até {formatDate(process.applications_end_at)}
+              {status === 'active' && !process.applications_open && ' · encerradas'}
+            </p>
+          )}
           {process.edital_url && (
             <a
               href={process.edital_url}

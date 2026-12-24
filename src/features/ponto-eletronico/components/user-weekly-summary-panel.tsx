@@ -64,6 +64,8 @@ export function UserWeeklySummaryPanel({ user, onClose }: UserWeeklySummaryPanel
   const { data: settings } = SettingsRepository.useSettings();
 
   const minMinutes = (settings?.min_week_hours ?? 0) * 60;
+  // A goal of 0 means members don't need to log hours this period.
+  const noGoal = settings?.min_week_hours === 0;
   const progressPct =
     minMinutes > 0
       ? Math.min(100, Math.round(((summary?.total_minutes ?? 0) / minMinutes) * 100))
@@ -104,8 +106,8 @@ export function UserWeeklySummaryPanel({ user, onClose }: UserWeeklySummaryPanel
                 <span className='text-3xl font-bold tabular-nums'>
                   {minutesToHours(summary.total_minutes)}
                 </span>
-                <Badge variant={summary.min_hours_met ? 'default' : 'secondary'}>
-                  {summary.min_hours_met ? 'Meta atingida' : 'Meta pendente'}
+                <Badge variant={summary.min_hours_met && !noGoal ? 'default' : 'secondary'}>
+                  {noGoal ? 'Sem meta' : summary.min_hours_met ? 'Meta atingida' : 'Meta pendente'}
                 </Badge>
               </div>
 

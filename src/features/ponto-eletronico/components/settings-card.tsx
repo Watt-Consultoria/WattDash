@@ -117,15 +117,19 @@ export function SettingsCard() {
 
   function saveWeek() {
     const parsed = parseInt(weekValue, 10);
-    if (isNaN(parsed) || parsed < 1) {
-      toast.error('Informe um número inteiro maior que 0');
+    if (isNaN(parsed) || parsed < 0 || parsed > 98) {
+      toast.error('Informe um número entre 0 e 98');
       return;
     }
     mutation.mutate(
       { min_week_hours: parsed },
       {
         onSuccess: (updated) => {
-          toast.success(`Meta atualizada para ${updated.min_week_hours}h semanais`);
+          toast.success(
+            updated.min_week_hours === 0
+              ? 'Meta semanal desativada: ninguém precisa bater horas'
+              : `Meta atualizada para ${updated.min_week_hours}h semanais`
+          );
           setWeekEditing(false);
         },
         onError: (err: Error) => toast.error(toUserMessage(err))
@@ -177,14 +181,15 @@ export function SettingsCard() {
       <CardContent className='space-y-5'>
         <SettingRow
           label='Meta de Horas Semanais'
-          description='Mínimo de horas semanais da rotina de sala'
+          description='Mínimo de horas semanais da rotina de sala. Use 0 nos períodos em que não é preciso bater horas.'
           displayValue={String(settings?.min_week_hours ?? '—')}
           isLoading={isLoading}
           canEdit={canEdit}
           isEditing={weekEditing}
           editValue={weekValue}
           isPending={mutation.isPending}
-          inputMin={1}
+          inputMin={0}
+          inputMax={98}
           onStartEdit={startWeekEdit}
           onSave={saveWeek}
           onCancel={() => setWeekEditing(false)}
