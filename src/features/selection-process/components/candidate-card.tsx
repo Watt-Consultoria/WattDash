@@ -23,6 +23,8 @@ export interface CandidateInterviewInfo {
   startsAt: string;
   endsAt: string;
   interviewers: string[];
+  /** Set by the interviewer, never inferred from the scheduled time */
+  completed: boolean;
 }
 
 const TZ = 'America/Sao_Paulo';
@@ -73,7 +75,7 @@ export function CandidateCard({
   const isPending = updateMutation.isPending;
   const isActive = candidate.status === 'active';
   const hasInterview = !!interviewInfo;
-  const interviewDone = !!interviewInfo && new Date(interviewInfo.endsAt) < new Date();
+  const interviewDone = !!interviewInfo?.completed;
 
   function handleAction(e: React.MouseEvent, status: 'approved' | 'reproved') {
     e.stopPropagation();
@@ -279,7 +281,7 @@ export function CandidateSheet({
 
   const isPending = updateMutation.isPending;
   const isActive = candidate.status === 'active';
-  const interviewDone = !!interviewInfo && new Date(interviewInfo.endsAt) < new Date();
+  const interviewDone = !!interviewInfo?.completed;
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>

@@ -143,6 +143,8 @@ export interface MyInterviewSlot {
   candidate_email?: string;
   meet_link?: string | null;
   has_evaluation?: boolean;
+  /** When an interviewer confirmed the interview took place; null until confirmed */
+  interview_completed_at?: string | null;
   created_at: string;
 }
 
@@ -158,6 +160,8 @@ export interface InterviewBooking {
 
 export interface InterviewBookingDetail extends InterviewBooking {
   meet_link: string | null;
+  completed_at: string | null;
+  completed_by: string | null;
 }
 
 export interface AddInterviewSlotsPayload {

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -36,14 +37,26 @@ import {
 } from '../lib/build-candidate-email';
 import type { Candidate } from '@/types/selection-process';
 
+function interviewKey(processId: string, email: string): string {
+  return `${processId}:${email}`;
+}
+
 interface EmailRecipientCardProps {
   candidate: Candidate;
   stageName?: string;
+  /** undefined hides the badge (not in an interview stage, or slots still loading) */
+  interviewCompleted?: boolean;
   selected: boolean;
   onToggle: () => void;
 }
 
-function EmailRecipientCard({ candidate, stageName, selected, onToggle }: EmailRecipientCardProps) {
+function EmailRecipientCard({
+  candidate,
+  stageName,
+  interviewCompleted,
+  selected,
+  onToggle
+}: EmailRecipientCardProps) {
   return (
     <button
       type='button'
@@ -65,6 +78,24 @@ function EmailRecipientCard({ candidate, stageName, selected, onToggle }: EmailR
       </span>
       <div className='min-w-0'>
         <p className='truncate text-sm font-medium leading-tight'>{candidate.name}</p>
+        {interviewCompleted !== undefined && (
+          <Badge
+            variant='outline'
+            className={cn(
+              'mt-1 h-5 gap-1 px-1.5 py-0 text-[0.65rem]',
+              interviewCompleted
+                ? 'border-sky-300 text-sky-700 dark:border-sky-700 dark:text-sky-400'
+                : 'border-amber-300 text-amber-700 dark:border-amber-700 dark:text-amber-400'
+            )}
+          >
+            {interviewCompleted ? (
+              <Icons.circleCheck className='size-2.5' />
+            ) : (
+              <Icons.clock className='size-2.5' />
+            )}
+            {interviewCompleted ? 'Entrevista realizada' : 'Entrevista não realizada'}
+          </Badge>
+        )}
         <p className='truncate text-xs text-muted-foreground mt-0.5'>
           {candidate.course} · {candidate.period}º período
         </p>
@@ -93,6 +124,7 @@ export function EmailTab() {
     selectedProcessId,
     selectedStageId
   );
+  const { data: slots } = SelectionProcessRepository.useMyInterviewSlots();
   const sendMutation = SelectionProcessRepository.useSendCandidateEmail();
 
   const sortedFilterStages = (filterStages ?? []).toSorted((a, b) => a.position - b.position);
@@ -102,6 +134,30 @@ export function EmailTab() {
     for (const stage of allStages ?? []) map.set(stage.id, stage.name);
     return map;
   }, [allStages]);
+
+  // Booked interviews, by process + candidate e-mail → confirmed by an interviewer?
+  const completedByInterview = useMemo(() => {
+    const map = new Map<string, boolean>();
+    for (const slot of slots ?? []) {
+      if (!slot.booking_id || !slot.candidate_email) continue;
+      map.set(
+        interviewKey(slot.selection_process_id, slot.candidate_email),
+        !!slot.interview_completed_at
+      );
+    }
+    return map;
+  }, [slots]);
+
+  function getInterviewCompleted(candidate: Candidate): boolean | undefined {
+    if (!slots) return undefined;
+    const completed = completedByInterview.get(
+      interviewKey(candidate.selection_process_id, candidate.email)
+    );
+    if (completed !== undefined) return completed;
+    // Never booked: only relevant while the candidate is in the interview stage
+    const stageName = stageNameById.get(candidate.current_stage_id ?? '');
+    return stageName && /entrevista/i.test(stageName) ? false : undefined;
+  }
 
   // Keep the selection in sync with whatever the current filter shows
   useEffect(() => {
@@ -262,6 +318,7 @@ export function EmailTab() {
                   key={c.id}
                   candidate={c}
                   stageName={c.current_stage_id ? stageNameById.get(c.current_stage_id) : undefined}
+                  interviewCompleted={getInterviewCompleted(c)}
                   selected={selectedIds.has(c.id)}
                   onToggle={() => toggleSelect(c.id)}
                 />

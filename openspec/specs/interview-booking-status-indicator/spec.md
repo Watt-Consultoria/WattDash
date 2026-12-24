@@ -7,6 +7,14 @@ O sistema SHALL exibir, no card de cada candidato na aba `Candidatos`, um badge 
 - **WHEN** um admin acessa a aba Candidatos e um candidato com `status === 'active'` tem `email` que consta em algum `MyInterviewSlot` com `booking_id !== null`
 - **THEN** o card desse candidato SHALL exibir um badge verde com texto "Entrevista marcada" ou ícone equivalente
 
+#### Scenario: Entrevista confirmada pelo entrevistador
+- **WHEN** um entrevistador da dupla marca a entrevista como realizada na aba Entrevistas (`interview_completed_at` preenchido)
+- **THEN** o card e o painel do candidato SHALL exibir "Entrevista realizada"
+
+#### Scenario: Horário passou sem confirmação
+- **WHEN** o horário da entrevista já passou, mas nenhum entrevistador a marcou como realizada
+- **THEN** o candidato SHALL continuar com o badge "Entrevista marcada"
+
 #### Scenario: Admin visualiza candidato sem entrevista marcada
 - **WHEN** um admin acessa a aba Candidatos e um candidato com `status === 'active'` não tem `email` em nenhum `MyInterviewSlot` com `booking_id !== null`
 - **THEN** o card desse candidato SHALL exibir um badge muted/neutro com texto "Sem entrevista" ou ausência de badge colorido
